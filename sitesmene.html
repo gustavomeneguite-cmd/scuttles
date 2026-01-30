@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Controle de Scuttles</title>
+
+<style>
+body {
+  font-family: Arial;
+  background: #111;
+  color: #fff;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff;
+  color: #000;
+}
+th, td {
+  border: 1px solid #000;
+  padding: 5px;
+  text-align: center;
+}
+th {
+  background: #0d2c54;
+  color: #fff;
+}
+input, select {
+  width: 95%;
+  text-align: center;
+}
+</style>
+</head>
+
+<body>
+
+<h2>Controle de Scuttles</h2>
+
+<table>
+<thead>
+<tr>
+  <th>Data</th>
+  <th>Líder</th>
+  <th>Turno</th>
+  <th>Insumo</th>
+  <th>Quantidade</th>
+  <th>Requisição</th>
+</tr>
+</thead>
+<tbody id="tabela"></tbody>
+</table>
+
+<script>
+const PREFIXO = "MAT-STE-2026-";
+const API_REUSO = "http://localhost:3000/saidas-reuso";
+const API_NOVO  = "http://localhost:3000/saidas-novo";
+
+const lideres = [
+  "Diego Vale",
+  "Mauricio da Cruz",
+  "Rosana Maria Xavier"
+];
+
+const registros = new Set();
+
+/* 🔥 FUNÇÃO QUE DEFINE O TURNO PELO HORÁRIO */
+function definirTurno(dataHora) {
+  const data = new Date(dataHora);
+  const minutos = data.getHours() * 60 + data.getMinutes();
+
+  if (minutos >= 21 * 60 + 1 || minutos <= 5 * 60 + 40) {
+    return "T3";
+  }
+  if (minutos >= 5 * 60 + 41 && minutos <= 14 * 60) {
+    return "T1/T5";
+  }
+  if (minutos >= 14 * 60 + 1 && minutos <= 21 * 60 + 50) {
+    return "T2";
+  }
+
+  return "";
+}
+
+function criarLinha(saida, tipo) {
+  const chave = tipo + saida.voucher_no;
+  if (registros.has(chave)) return;
+  registros.add(chave);
+
+  const turnoAutomatico = definirTurno(saida.posting_date);
+
+  const tr = document.createElement("tr");
+
+  tr.innerHTML = `
+    <td>${formatarData(saida.posting_date)}</td>
+
+    <td>
+      <select>
+        ${lideres.map(l => `<option>${l}</option>`).join("")}
+      </select>
+    </td>
+
+    <td>
+      <select>
+        <option ${turnoAutomatico === "T1/T5" ? "selected" : ""}>T1/T5</option>
+        <option ${turnoAutomatico === "T2" ? "selected" : ""}>T2</option>
+        <option ${turnoAutomatico === "T3" ? "selected" : ""}>T3</option>
+      </select>
+    </td>
+
+    <td>${tipo}</td>
+
+    <td>
+      <input type="number" value="${Math.abs(saida.actual_qty)}" readonly>
+    </td>
+
+    <td>
+      <input type="text" value="${PREFIXO}${saida.voucher_no}" readonly>
+    </td>
+  `;
+
+  document.getElementById("tabela").appendChild(tr);
+}
+
+function formatarData(data) {
+  return new Date(data).toLocaleDateString("pt-BR");
+}
+
+async function atualizarTudo() {
+  const reuso = await fetch(API_REUSO).then(r => r.json());
+  const novo  = await fetch(API_NOVO).then(r => r.json());
+
+  reuso.forEach(s => criarLinha(s, "Reuso"));
+  novo.forEach(s => criarLinha(s, "Nova"));
+}
+
+// carga inicial
+atualizarTudo();
+
+// atualização automática contínua
+setInterval(atualizarTudo, 20000);
+</script>
+
+</body>
+</html>
